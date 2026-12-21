@@ -13,9 +13,11 @@
       height: 100%;
       background-color: #eee;
       overflow: hidden; /* Mencegah scroll ganda */
+      font-family: system-ui, -apple-system, sans-serif;
     }
 
     .iframe-container {
+      position: relative;
       width: 100%;
       height: 100dvh; /* Menggunakan dvh agar pas di mobile browser */
       overflow: hidden;
@@ -26,6 +28,61 @@
       width: 100%;
       height: 100%;
       border: none;
+    }
+
+    .offline-overlay {
+      display: none;
+      position: absolute;
+      inset: 0;
+      z-index: 20;
+      background-color: #eee;
+      color: #222;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+    }
+
+    .offline-overlay.is-visible {
+      display: flex;
+    }
+
+    .offline-card {
+      max-width: 360px;
+      width: 100%;
+      background: #fff;
+      border-radius: 14px;
+      padding: 24px 20px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+    }
+
+    .offline-title {
+      margin: 0 0 8px;
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    .offline-desc {
+      margin: 0 0 18px;
+      font-size: 14px;
+      color: #555;
+      line-height: 1.5;
+    }
+
+    .retry-btn {
+      appearance: none;
+      border: none;
+      border-radius: 10px;
+      padding: 10px 18px;
+      font-size: 14px;
+      font-weight: 600;
+      background: #111827;
+      color: #fff;
+      cursor: pointer;
+    }
+
+    .retry-btn:active {
+      transform: scale(0.98);
     }
   </style>
 </head>
@@ -40,6 +97,60 @@
       mozallowfullscreen="true"
       allow="fullscreen; camera; microphone; display-capture; geolocation;">
     </iframe>
+
+    <div id="offlineOverlay" class="offline-overlay" role="status" aria-live="polite">
+      <div class="offline-card">
+        <h1 class="offline-title">Anda berada di mode Offline</h1>
+        <p class="offline-desc">Koneksi internet tidak terdeteksi. Periksa jaringan Anda lalu coba muat ulang aplikasi.</p>
+        <button id="retryBtn" class="retry-btn" type="button">Coba Lagi</button>
+      </div>
+    </div>
   </div>
+
+  <script>
+    (function () {
+      const iframe = document.getElementById('app');
+      const overlay = document.getElementById('offlineOverlay');
+      const retryBtn = document.getElementById('retryBtn');
+      const appUrl = iframe.getAttribute('src');
+
+      function showOffline() {
+        overlay.classList.add('is-visible');
+      }
+
+      function hideOffline() {
+        overlay.classList.remove('is-visible');
+      }
+
+      async function checkConnectionAndReload() {
+        if (!navigator.onLine) {
+          showOffline();
+          return;
+        }
+
+        try {
+          // Uji koneksi ringan dengan mode no-cors agar tidak terblokir CORS
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 5000);
+          await fetch(appUrl, { method: 'GET', mode: 'no-cors', cache: 'no-store', signal: controller.signal });
+          clearTimeout(timer);
+
+          hideOffline();
+          iframe.src = appUrl;
+        } catch (err) {
+          showOffline();
+        }
+      }
+
+      window.addEventListener('offline', showOffline);
+      window.addEventListener('online', checkConnectionAndReload);
+      retryBtn.addEventListener('click', checkConnectionAndReload);
+
+      // Cek status awal saat halaman dibuka
+      if (!navigator.onLine) {
+        showOffline();
+      }
+    })();
+  </script>
 </body>
 </html>
